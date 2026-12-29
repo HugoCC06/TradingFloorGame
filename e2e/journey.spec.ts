@@ -150,3 +150,39 @@ test('responsive: the game remains usable on a narrow screen', async ({ page }) 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);
 });
+
+test('command palette: jump to screens and instruments, and trade by typing', async ({ page }) => {
+  await skipIntro(page);
+  await page.getByTestId('new-game').click();
+  await page.getByTestId('start-game').click();
+  await expect(page.getByTestId('clock')).toBeVisible({ timeout: 30_000 });
+  await page.getByText('Skip tutorial').click();
+
+  // jump to a screen
+  await page.keyboard.press('Control+k');
+  await page.getByTestId('palette-input').fill('risk');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('h1')).toHaveText('Risk');
+
+  // open an instrument by ticker
+  await page.getByTestId('palette-open').click();
+  await page.getByTestId('palette-input').fill('GOLD');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('h1')).toContainText('Gold');
+
+  // trade by typing: preview, then submit
+  await page.keyboard.press('Control+k');
+  await page.getByTestId('palette-input').fill('buy 25 gold');
+  await expect(page.locator('.palette-item').first()).toContainText('Buy 25 GOLD at market');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.palette')).toHaveCount(0);
+  await page.keyboard.press('o');
+  await expect(page.locator('table.tbl tbody tr', { hasText: 'GOLD' }).first()).toContainText('BUY');
+
+  // a bad trade explains itself instead of submitting
+  await page.keyboard.press('Control+k');
+  await page.getByTestId('palette-input').fill('sell all kest');
+  await expect(page.locator('.palette-item').first()).toContainText(/No instrument|no position/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.palette')).toHaveCount(0);
+});

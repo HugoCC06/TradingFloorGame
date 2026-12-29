@@ -12,25 +12,9 @@ import { Change, Confirm, FundLogo, Modal } from '../../ui/components';
 import { cls, money, pct, price } from '../../ui/format';
 import { Tutorial } from './Tutorial';
 import { Inbox, Toasts } from './Notifications';
+import { CommandPalette } from './CommandPalette';
+import { NAV } from './nav';
 
-const NAV: { screen: Screen; label: string; key: string; section?: string }[] = [
-  { screen: 'terminal', label: 'Terminal', key: 'T', section: 'Trading' },
-  { screen: 'markets', label: 'Markets', key: 'M' },
-  { screen: 'portfolio', label: 'Portfolio', key: 'P' },
-  { screen: 'orders', label: 'Orders & trades', key: 'O' },
-  { screen: 'news', label: 'News', key: 'N' },
-  { screen: 'research', label: 'Research', key: 'R' },
-  { screen: 'risk', label: 'Risk', key: 'K' },
-  { screen: 'clients', label: 'Clients', key: 'C', section: 'Firm' },
-  { screen: 'rivals', label: 'Rivals', key: 'V' },
-  { screen: 'team', label: 'Team', key: 'E' },
-  { screen: 'business', label: 'Business', key: 'B' },
-  { screen: 'report', label: 'Daily report', key: 'D' },
-  { screen: 'achievements', label: 'Achievements', key: 'A', section: 'Game' },
-  { screen: 'saves', label: 'Save / load', key: 'L' },
-  { screen: 'settings', label: 'Settings', key: 'S' },
-  { screen: 'help', label: 'How to play', key: '?' },
-];
 
 
 function isTyping(e: KeyboardEvent) {
@@ -45,6 +29,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
   const [inbox, setInbox] = useState(false);
+  const [palette, setPalette] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -78,7 +63,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="shell">
-      <TopBar onMenu={() => setNavOpen((v) => !v)} onQuit={() => setConfirmQuit(true)} inbox={inbox} setInbox={setInbox} />
+      <TopBar onMenu={() => setNavOpen((v) => !v)} onQuit={() => setConfirmQuit(true)} inbox={inbox} setInbox={setInbox} onPalette={() => setPalette(true)} />
       <Ticker />
       <nav className={`sidenav ${navOpen ? 'open' : ''}`} aria-label="Main">
         {NAV.map((n) => (
@@ -107,6 +92,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <Toasts onOpenInbox={() => setInbox(true)} />
+      <CommandPalette open={palette} setOpen={setPalette} openKeys={() => setShowKeys(true)} />
       <Tutorial />
       {confirmQuit && (
         <Confirm title="Quit to main menu?" text="Your progress will be saved to the autosave slot first." confirmLabel="Save & quit"
@@ -121,7 +107,7 @@ export function Shell({ children }: { children: ReactNode }) {
 export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   const rows: [string, string][] = [
     ['Space', 'Pause / resume the market'], ['1 – 5', 'Simulation speed (0.5× … 80×)'], ['.', 'Advance 15 minutes'], ['>', 'Advance to the next notable event'],
-    ['Shift + Enter', 'Next trading day (after the close)'], ['Ctrl/⌘ + S', 'Quick save'], ['/', 'Search instruments (Markets)'], ['?', 'This help'],
+    ['Shift + Enter', 'Next trading day (after the close)'], ['Ctrl/⌘ + K', 'Command palette: search, jump and trade'], ['Ctrl/⌘ + S', 'Quick save'], ['/', 'Search instruments (Markets)'], ['?', 'This help'],
     ...NAV.filter((n) => n.key !== '?').map((n) => [n.key, n.label] as [string, string]),
   ];
   return (
@@ -134,7 +120,7 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   );
 }
 
-function TopBar({ onMenu, onQuit, inbox, setInbox }: { onMenu: () => void; onQuit: () => void; inbox: boolean; setInbox: (v: boolean) => void }) {
+function TopBar({ onMenu, onQuit, inbox, setInbox, onPalette }: { onMenu: () => void; onQuit: () => void; inbox: boolean; setInbox: (v: boolean) => void; onPalette: () => void }) {
   const state = useGame();
   const settings = useSettings();
   const s = summarize(state);
@@ -150,14 +136,14 @@ function TopBar({ onMenu, onQuit, inbox, setInbox }: { onMenu: () => void; onQui
         <FundLogo logo={state.setup.logo} name={state.setup.fundName} size={26} />
         <div className="col hide-xs" style={{ gap: 0, minWidth: 0 }}>
           <b className="ellipsis" style={{ maxWidth: 170 }}>{state.setup.fundName}</b>
-          <span className="small dim">{state.setup.difficulty[0].toUpperCase() + state.setup.difficulty.slice(1)} · Day {state.daily.length + (c.phase === 'closed' ? 0 : 1)}</span>
+          <span className="small dim" style={{ whiteSpace: 'nowrap' }}>{state.setup.difficulty[0].toUpperCase() + state.setup.difficulty.slice(1)} · Day {state.daily.length + (c.phase === 'closed' ? 0 : 1)}</span>
         </div>
       </div>
       <div className="col" style={{ gap: 0, minWidth: 116 }} aria-live="polite">
         <span className="num" style={{ fontSize: 16, fontWeight: 600 }} data-testid="clock">{c.phase === 'pre' ? '09:30' : clockLabel(c.minute)}</span>
         <span className="small row" style={{ gap: 5 }}><span className={`dot ${c.phase === 'open' && running ? 'live' : ''}`} />{phase}</span>
       </div>
-      <span className="small dim hide-sm">{prettyDate(c.date)}</span>
+      <span className="small dim hide-sm topbar-date" style={{ whiteSpace: 'nowrap' }}>{prettyDate(c.date)}</span>
       <div className="row" style={{ gap: 6 }}>
         {c.phase !== 'closed' ? (
           <>
@@ -185,6 +171,11 @@ function TopBar({ onMenu, onQuit, inbox, setInbox }: { onMenu: () => void; onQui
         <div className="stat hide-sm"><span className="tiny">Return</span><Change value={ret} /></div>
         <div className="stat hide-sm"><span className="tiny">Free cash</span><span className="num">{money(s.freeCash, { compact: true })}</span></div>
       </div>
+      <button className="palette-trigger hide-sm" onClick={onPalette} aria-label="Open command palette" data-testid="palette-open">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <span>Search or trade</span>
+        <span className="kbd">Ctrl K</span>
+      </button>
       <Inbox open={inbox} setOpen={setInbox} />
       <button className="btn hide-xs" onClick={() => void controller.save(controller.slot ?? 'slot1', 'Quick save')} disabled={controller.saving} title="Ctrl/⌘+S">
         {controller.saving ? 'Saving…' : 'Save'}
