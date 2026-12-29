@@ -14,6 +14,7 @@ A browser-based hedge fund management and trading strategy game. Found a fund, t
 - **The business layer:** clients with their own expectations, tolerances and mandates; prospects and pitches; redemptions with notice periods; analysts, portfolio managers and investor-relations staff with concrete effects; office tiers; automation; rival funds that hold real baskets in the same market.
 - **Endless sandbox with real failure:** margin wipe-out, catastrophic drawdown, company insolvency, a fund too small to survive, or a collapse in investor confidence. Recoverable conditions show a countdown first.
 - **Persistence:** IndexedDB saves with an autosave per game, five manual slots, validation, backup copies, schema migrations, and JSON export/import. Optional Supabase accounts add cloud saves and achievement sync.
+- **Relationship autopilot:** let the firm make routine client calls and dinners after each close, least confident clients first, with capacity from your investor-relations staff and a dinner budget. Bulk-select clients to call or host several at once.
 - **Polish:** a skippable intro, a guided tutorial, dark and light themes, keyboard shortcuts, synthesised sound effects and optional ambient music, draggable terminal panels, and a responsive layout.
 
 ## Quick start

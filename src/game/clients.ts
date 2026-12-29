@@ -17,7 +17,7 @@ import { raiseCash } from './orders';
 import { annualise, currentDrawdown, trailingReturn } from './performance';
 import { Rng } from './rng';
 import { irPower, riskOversight } from './staff';
-import type { CapitalFlow, Client, ClientType, GameState, Prospect } from './types';
+import type { CapitalFlow, Client, ClientCare, ClientType, GameState, Prospect } from './types';
 
 export const CLIENT_TYPES: Record<Exclude<ClientType, 'founder'>, {
   label: string; ticket: [number, number]; expRet: number; ddTol: number; sens: number; horizon: number; notice: number; risk: number;
@@ -282,7 +282,56 @@ export function canCall(state: GameState, c: Client) {
   return state.clock.day - c.lastCallDay >= BALANCE.clients.callCooldownDays;
 }
 
-export function callClient(state: GameState, clientId: string): { ok: boolean; error?: string; gain?: number } {
+export const DEFAULT_CARE: ClientCare = { autoCall: false, callBelow: 70, autoDinner: false, dinnerBelow: 40, dinnerBudget: 1_800_000, spent: 0, periodStart: 0 };
+
+export function careSettings(state: GameState): ClientCare {
+  if (!state.clientCare) state.clientCare = { ...DEFAULT_CARE, periodStart: state.clock.day };
+  return state.clientCare;
+}
+
+/** Calls the firm can make per day: the founder handles two, each investor-relations hire adds three. */
+export function callCapacity(state: GameState): number {
+  return 2 + 3 * state.staff.filter((e) => e.role === 'ir').length;
+}
+
+export function dinnerReady(state: GameState, c: Client) {
+  return state.clock.day - c.lastDinnerDay >= BALANCE.clients.dinnerCooldownDays;
+}
+
+/**
+ * Relationship autopilot, run after the close: calls the least confident clients
+ * whose call is available (up to daily capacity), then hosts dinners within budget.
+ * It only does what the player could do by hand, on the same cooldowns.
+ */
+export function runClientCare(state: GameState): { calls: number; dinners: number; cost: number } {
+  const care = careSettings(state);
+  if (state.clock.day - care.periodStart >= 21) { care.periodStart = state.clock.day; care.spent = 0; }
+  const out = { calls: 0, dinners: 0, cost: 0 };
+  if (!care.autoCall && !care.autoDinner) return out;
+  const ext = state.clients.filter((c) => c.status !== 'departed' && c.type !== 'founder').sort((a, b) => a.confidence - b.confidence);
+  if (care.autoCall) {
+    let cap = callCapacity(state);
+    for (const c of ext) {
+      if (cap <= 0) break;
+      if (c.confidence >= care.callBelow || !canCall(state, c)) continue;
+      if (callClient(state, c.id, true).ok) { out.calls++; cap--; }
+    }
+  }
+  if (care.autoDinner) {
+    const cost = toCents(BALANCE.clients.dinnerCost);
+    for (const c of ext) {
+      if (c.confidence >= care.dinnerBelow || !dinnerReady(state, c)) continue;
+      if (care.spent + cost > care.dinnerBudget || state.company.cash < cost) break;
+      if (dinnerClient(state, c.id, true).ok) { out.dinners++; out.cost += cost; care.spent += cost; }
+    }
+  }
+  if (out.calls || out.dinners) {
+    notify(state, 'info', 'Client care', `Autopilot made ${out.calls} call${out.calls === 1 ? '' : 's'}${out.dinners ? ` and hosted ${out.dinners} dinner${out.dinners === 1 ? '' : 's'} (${usd(out.cost)})` : ''}.`, { link: { screen: 'clients' }, toast: false });
+  }
+  return out;
+}
+
+export function callClient(state: GameState, clientId: string, auto = false): { ok: boolean; error?: string; gain?: number } {
   const c = state.clients.find((x) => x.id === clientId);
   if (!c || c.status === 'departed' || c.type === 'founder') return { ok: false, error: 'Client unavailable.' };
   if (!canCall(state, c)) return { ok: false, error: `You spoke recently. Next call available in ${BALANCE.clients.callCooldownDays - (state.clock.day - c.lastCallDay)} days.` };
@@ -291,11 +340,11 @@ export function callClient(state: GameState, clientId: string): { ok: boolean; e
   c.confidence = Math.min(100, c.confidence + gain);
   c.relationship = Math.min(100, c.relationship + 5);
   c.lastCallDay = state.clock.day;
-  addHistory(state, c, `Update call (+${gain} confidence)`, gain);
+  addHistory(state, c, `${auto ? 'Autopilot call' : 'Update call'} (+${gain} confidence)`, gain);
   return { ok: true, gain };
 }
 
-export function dinnerClient(state: GameState, clientId: string): { ok: boolean; error?: string; gain?: number } {
+export function dinnerClient(state: GameState, clientId: string, auto = false): { ok: boolean; error?: string; gain?: number } {
   const c = state.clients.find((x) => x.id === clientId);
   if (!c || c.status === 'departed' || c.type === 'founder') return { ok: false, error: 'Client unavailable.' };
   if (state.clock.day - c.lastDinnerDay < BALANCE.clients.dinnerCooldownDays) return { ok: false, error: 'Too soon for another dinner.' };
@@ -307,7 +356,7 @@ export function dinnerClient(state: GameState, clientId: string): { ok: boolean;
   c.confidence = Math.min(100, c.confidence + gain);
   c.relationship = Math.min(100, c.relationship + 10);
   c.lastDinnerDay = state.clock.day;
-  addHistory(state, c, `Client dinner (+${gain} confidence)`, gain);
+  addHistory(state, c, `${auto ? 'Autopilot dinner' : 'Client dinner'} (+${gain} confidence)`, gain);
   return { ok: true, gain };
 }
 

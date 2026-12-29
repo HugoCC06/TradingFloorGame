@@ -51,7 +51,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
         <div className="line" style={{ animationDelay: '2.9s' }}>Raise capital. Read the market. Manage the risk. Outlast your rivals.</div>
         <div className="intro-brand" style={{ animationDelay: '4.3s' }}>
           <span className="intro-mark" style={{ animationDelay: '4.3s' }}><BrandMark size={56} /></span>
-          <span>Trading<span style={{ color: '#4c8dff' }}>Floor</span></span>
+          <span>Trading Floor</span>
         </div>
         <div className="line" style={{ animationDelay: '5.4s', fontSize: 12, letterSpacing: '0.2em', textTransform: 'uppercase' }}>Press any key</div>
       </div>

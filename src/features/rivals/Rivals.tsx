@@ -30,7 +30,7 @@ export function Rivals() {
   const rival = state.rivals.find((r) => r.id === sel);
   const start = dayTimestamp(state.clock.date) - 86400 * (state.daily.length + 2);
   const series = [
-    { name: state.setup.fundName, color: '#4c8dff', points: [{ time: start, value: 100 }, ...state.daily.map((d) => ({ time: dayTimestamp(d.date), value: d.navPerUnit }))] },
+    { name: state.setup.fundName, color: '#c8a15a', points: [{ time: start, value: 100 }, ...state.daily.map((d) => ({ time: dayTimestamp(d.date), value: d.navPerUnit }))] },
     ...state.rivals.filter((r) => !sel || r.id === sel).map((r) => ({ name: r.name, color: r.color, points: [{ time: start, value: 100 }, ...r.history.map((h) => ({ time: dayTimestamp(state.daily.find((d) => d.day === h.day)?.date ?? state.clock.date), value: h.navPerUnit }))] })),
   ];
   return (

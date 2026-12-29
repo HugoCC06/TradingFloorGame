@@ -301,6 +301,19 @@ export interface ClientEvent {
   delta?: number;
 }
 
+export interface ClientCare {
+  /** call clients automatically at each close when their call is available */
+  autoCall: boolean;
+  /** only call clients whose confidence is below this */
+  callBelow: number;
+  autoDinner: boolean;
+  dinnerBelow: number;
+  /** maximum dinner spend per 21-day period, in cents */
+  dinnerBudget: Cents;
+  spent: Cents;
+  periodStart: number;
+}
+
 export interface Client {
   id: string;
   name: string;
@@ -617,4 +630,6 @@ export interface GameState {
   tutorialStep: number;
   /** consecutive-day counters for recoverable wind-down conditions */
   watch: { smallDays: number; lowConfidenceDays: number };
+  /** client relationship autopilot settings (optional: older saves don't have it) */
+  clientCare?: ClientCare;
 }

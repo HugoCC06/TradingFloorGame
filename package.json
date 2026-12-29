@@ -16,6 +16,8 @@
     "balance": "vitest run src/game/__tests__/balance.sim.test.ts"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.117.3",
     "lightweight-charts": "5.0",
     "react": "^19.3.0",

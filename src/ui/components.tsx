@@ -179,7 +179,7 @@ export function Sparkline({ values, width = 80, height = 22, color, fluid }: { v
 }
 
 export const LOGO_MARKS = ['TF', 'monogram', 'bars', 'diamond', 'arc', 'grid'] as const;
-export const LOGO_COLORS = ['#4c8dff', '#2ebd85', '#f2b33d', '#e2627c', '#9d86d6', '#5fb6b0', '#e38c5a', '#c9d1d9'];
+export const LOGO_COLORS = ['#c8a15a', '#4c8dff', '#2ebd85', '#f2b33d', '#e2627c', '#9d86d6', '#5fb6b0', '#e38c5a', '#c9d1d9'];
 
 export function FundLogo({ logo, name, size = 28 }: { logo: { mark: string; color: string; accent: string }; name: string; size?: number }) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || 'TF';
@@ -200,10 +200,10 @@ export function FundLogo({ logo, name, size = 28 }: { logo: { mark: string; colo
       inner = <g fill={a}>{[0, 1].flatMap((x) => [0, 1].map((y) => <rect key={`${x}${y}`} x={s * (0.26 + x * 0.27)} y={s * (0.26 + y * 0.27)} width={s * 0.2} height={s * 0.2} rx={1.5} opacity={x === y ? 1 : 0.55} />))}</g>;
       break;
     case 'monogram':
-      inner = <text x="50%" y="54%" dominantBaseline="middle" textAnchor="middle" fill={a} fontSize={s * 0.42} fontWeight={700} fontFamily="Inter, sans-serif">{initials}</text>;
+      inner = <text x="50%" y="54%" dominantBaseline="middle" textAnchor="middle" fill={a} fontSize={s * 0.42} fontWeight={700} fontFamily="IBM Plex Sans, sans-serif">{initials}</text>;
       break;
     default:
-      inner = <text x="50%" y="54%" dominantBaseline="middle" textAnchor="middle" fill={a} fontSize={s * 0.42} fontWeight={700} fontFamily="Inter, sans-serif">{initials.slice(0, 2)}</text>;
+      inner = <text x="50%" y="54%" dominantBaseline="middle" textAnchor="middle" fill={a} fontSize={s * 0.42} fontWeight={700} fontFamily="IBM Plex Sans, sans-serif">{initials.slice(0, 2)}</text>;
   }
   return (
     <svg width={s} height={s} viewBox={`0 0 ${s} ${s}`} aria-label={`${name} logo`} style={{ flex: 'none' }}>
@@ -217,11 +217,11 @@ export function FundLogo({ logo, name, size = 28 }: { logo: { mark: string; colo
 export function BrandMark({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden style={{ flex: 'none' }}>
-      <rect width="32" height="32" rx="7" fill="#4c8dff" />
-      <rect x="7" y="8" width="18" height="3.4" rx="1" fill="#fff" />
-      <rect x="14.3" y="8" width="3.4" height="17" rx="1" fill="#fff" />
-      <rect x="20.5" y="15" width="3.4" height="10" rx="1" fill="#fff" opacity="0.7" />
-      <rect x="20.5" y="15" width="6" height="3" rx="1" fill="#fff" opacity="0.7" />
+      <rect width="32" height="32" rx="4" fill="#c8a15a" />
+      <rect x="7" y="8" width="18" height="3.4" rx="0.6" fill="#0f1722" />
+      <rect x="14.3" y="8" width="3.4" height="17" rx="0.6" fill="#0f1722" />
+      <rect x="20.5" y="15" width="3.4" height="10" rx="0.6" fill="#0f1722" opacity="0.55" />
+      <rect x="20.5" y="15" width="6" height="3" rx="0.6" fill="#0f1722" opacity="0.55" />
     </svg>
   );
 }
@@ -230,7 +230,7 @@ export function Wordmark({ size = 15 }: { size?: number }) {
   return (
     <span className="wordmark" style={{ fontSize: size }}>
       <BrandMark size={size * 1.75} />
-      <span>Trading<span style={{ color: 'var(--accent)' }}>Floor</span></span>
+      <span>Trading Floor</span>
     </span>
   );
 }

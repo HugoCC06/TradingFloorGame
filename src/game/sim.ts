@@ -10,7 +10,7 @@ import { BALANCE, OFFICES } from '../config/balance';
 import { checkAchievements } from './achievements';
 import { navCents, shortCollateral, summarize } from './accounting';
 import { nextTradingDate, SESSION_MINUTES } from './calendar';
-import { clientDecisions, clientFlowDecisions, generateProspects, resolvePitches, settleFlows, updateClients } from './clients';
+import { clientDecisions, clientFlowDecisions, runClientCare, generateProspects, resolvePitches, settleFlows, updateClients } from './clients';
 import { automationOn, chargeManagementFees, checkCompanySolvency, crystallisePerformanceFees, payDailyExpenses, updateCreditLimit } from './company';
 import { expireDecisions } from './decisions';
 import { maybeRandomEvent, processEarnings, processMacroReleases, processScheduled, randomEvent, upcomingEvents } from './events/engine';
@@ -178,6 +178,7 @@ export function closeDay(state: GameState) {
 
   const breaches = endOfDayRisk(state);
   updateClients(state, breaches);
+  runClientCare(state);
   clientFlowDecisions(state);
   resolvePitches(state);
   generateProspects(state);

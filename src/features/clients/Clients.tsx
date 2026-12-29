@@ -4,13 +4,13 @@ import { go } from '../../app/router';
 import { useGame } from '../../app/store';
 import { BALANCE } from '../../config/balance';
 import { summarize } from '../../game/accounting';
-import { assessPitch, callClient, canCall, clientTypeLabel, clientValueCents, declineProspect, dinnerClient, feeConcession, mandateText, pitchProspect, sendLetter } from '../../game/clients';
+import { assessPitch, callCapacity, callClient, canCall, careSettings, DEFAULT_CARE, clientTypeLabel, clientValueCents, declineProspect, dinnerClient, dinnerReady, feeConcession, mandateText, pitchProspect, sendLetter } from '../../game/clients';
 import type { Client, ClientType, GameState, Prospect } from '../../game/types';
 import { Badge, Bar, Empty, Stat, Tabs } from '../../ui/components';
 import { cls, money, pct } from '../../ui/format';
 
 const confTone = (c: number) => (c >= 65 ? 'pos' : c >= 40 ? 'warn' : 'neg');
-const TYPE_COLOR: Record<ClientType, string> = { founder: '#4c8dff', hnw: '#e38c5a', family: '#9d86d6', institution: '#5fb6b0', corporate: '#c7a64a', pension: '#2ebd85' };
+const TYPE_COLOR: Record<ClientType, string> = { founder: '#c8a15a', hnw: '#e38c5a', family: '#9d86d6', institution: '#5fb6b0', corporate: '#c7a64a', pension: '#2ebd85' };
 const TYPE_SHORT: Record<ClientType, string> = { founder: 'You', hnw: 'HNW', family: 'FO', institution: 'END', corporate: 'CORP', pension: 'PEN' };
 
 type Tab = 'investors' | 'prospects' | 'flows';
@@ -67,6 +67,8 @@ export function Clients({ id }: { id?: string }) {
         <Stat label="Reputation" value={Math.round(state.reputation)} sub={<Bar value={state.reputation} max={100} />} />
       </div>
 
+      <ClientCarePanel state={state} />
+
       {(atRisk.length > 0 || pendingOut.length > 0 || openProspects.length > 0) && (
         <div className="attention mb">
           {atRisk.length > 0 && (
@@ -113,10 +115,52 @@ export function Clients({ id }: { id?: string }) {
   );
 }
 
+function ClientCarePanel({ state }: { state: GameState }) {
+  const care = state.clientCare ?? DEFAULT_CARE;
+  const cap = callCapacity(state);
+  const ir = state.staff.filter((e) => e.role === 'ir').length;
+  const set = (patch: Partial<typeof care>) => controller.act((s) => { Object.assign(careSettings(s), patch); });
+  const dinner = BALANCE.clients.dinnerCost * 100;
+  const on = care.autoCall || care.autoDinner;
+  return (
+    <div className={`care-panel ${on ? 'on' : ''}`}>
+      <div className="care-head">
+        <div>
+          <b>Relationship autopilot</b>
+          <div className="small muted">{on ? 'Runs after every close, least confident clients first.' : 'Let the firm handle routine calls and dinners for you after each close.'}</div>
+        </div>
+        <div className="small muted">{cap} calls a day · {ir ? `${ir} investor-relations hire${ir === 1 ? '' : 's'}` : 'you alone — hire investor relations for more'}</div>
+      </div>
+      <div className="care-rules">
+        <label className="care-rule">
+          <input type="checkbox" checked={care.autoCall} onChange={(e) => set({ autoCall: e.target.checked })} />
+          <span>Call clients whose confidence is below</span>
+          <select className="input" value={care.callBelow} onChange={(e) => set({ callBelow: Number(e.target.value) })} aria-label="Call threshold">
+            {[40, 50, 60, 70, 80, 101].map((v) => <option key={v} value={v}>{v > 100 ? 'any level' : v}</option>)}
+          </select>
+        </label>
+        <label className="care-rule">
+          <input type="checkbox" checked={care.autoDinner} onChange={(e) => set({ autoDinner: e.target.checked })} />
+          <span>Host dinners for clients below</span>
+          <select className="input" value={care.dinnerBelow} onChange={(e) => set({ dinnerBelow: Number(e.target.value) })} aria-label="Dinner threshold">
+            {[30, 40, 50, 60].map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+          <span>up to</span>
+          <select className="input" value={care.dinnerBudget} onChange={(e) => set({ dinnerBudget: Number(e.target.value) })} aria-label="Dinner budget">
+            {[1, 3, 5, 10].map((n) => <option key={n} value={n * dinner}>{money(n * dinner, { compact: true })}</option>)}
+          </select>
+          <span className="muted">every 21 days{care.autoDinner ? ` (${money(care.spent, { compact: true })} used)` : ''}</span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
 function InvestorList({ state, navpu }: { state: GameState; navpu: number }) {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('active');
   const [sort, setSort] = useState<Sort>('value');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const counts = {
     active: state.clients.filter((c) => c.status !== 'departed').length,
     risk: state.clients.filter((c) => c.status !== 'departed' && c.type !== 'founder' && c.confidence < 40).length,
@@ -134,9 +178,28 @@ function InvestorList({ state, navpu }: { state: GameState; navpu: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.clients, state.clock.day, state.clock.minute, q, filter, sort, navpu]);
   const total = Math.max(1, state.fund.unitsOutstanding);
+  const selectable = rows.filter((c) => c.type !== 'founder' && c.status !== 'departed');
+  const chosen = selectable.filter((c) => picked.has(c.id));
+  const toCall = chosen.filter((c) => canCall(state, c));
+  const toDine = chosen.filter((c) => dinnerReady(state, c));
+  const dinnerCost = BALANCE.clients.dinnerCost * 100;
+  const allPicked = selectable.length > 0 && chosen.length === selectable.length;
+  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const bulk = (kind: 'call' | 'dinner') => {
+    let n = 0, gain = 0, skipped = 0;
+    controller.act((st) => {
+      for (const c of kind === 'call' ? toCall : toDine) {
+        const r = kind === 'call' ? callClient(st, c.id) : dinnerClient(st, c.id);
+        if (r.ok) { n++; gain += r.gain ?? 0; } else skipped++;
+      }
+    });
+    controller.toast(n ? 'success' : 'warning', kind === 'call' ? `Called ${n} client${n === 1 ? '' : 's'}` : `Hosted ${n} dinner${n === 1 ? '' : 's'}`, n ? `Average confidence +${(gain / n).toFixed(1)}${skipped ? ` · ${skipped} skipped (not enough company cash)` : ''}` : 'Not enough company cash.');
+    setPicked(new Set());
+  };
   return (
     <div className="panel">
-      <div className="row wrap" style={{ padding: 10, borderBottom: '1px solid var(--border)' }}>
+      <div className="list-toolbar">
+      <div className="row wrap" style={{ padding: 10 }}>
         <input className="input" style={{ width: 220 }} placeholder="Search clients" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clients" />
         <div className="seg" role="group" aria-label="Filter">
           {([['active', 'Active'], ['risk', 'At risk'], ['redeeming', 'Redeeming'], ['departed', 'Departed']] as [Filter, string][]).map(([k, l]) => (
@@ -150,12 +213,30 @@ function InvestorList({ state, navpu }: { state: GameState; navpu: number }) {
           </select>
         </label>
       </div>
+      <div className={`bulk-bar ${chosen.length ? 'on' : ''}`}>
+        <label className="row small" style={{ gap: 8 }}>
+          <input type="checkbox" checked={allPicked} ref={(el) => { if (el) el.indeterminate = chosen.length > 0 && !allPicked; }}
+            onChange={() => setPicked(allPicked ? new Set() : new Set(selectable.map((c) => c.id)))} aria-label="Select all shown" />
+          {chosen.length ? `${chosen.length} selected` : 'Select clients to act on several at once'}
+        </label>
+        {chosen.length > 0 && (
+          <div className="row" style={{ gap: 6 }}>
+            <button className="btn sm primary" disabled={!toCall.length} onClick={() => bulk('call')}>Call {toCall.length || ''}</button>
+            <button className="btn sm" disabled={!toDine.length} onClick={() => bulk('dinner')}>Host {toDine.length || ''} dinner{toDine.length === 1 ? '' : 's'}{toDine.length ? ` · ${money(toDine.length * dinnerCost, { compact: true })}` : ''}</button>
+            <button className="btn sm ghost" onClick={() => setPicked(new Set())}>Clear</button>
+          </div>
+        )}
+      </div>
+      </div>
       {!rows.length && <Empty>{filter === 'risk' ? 'Nobody is at risk right now.' : 'No clients match.'}</Empty>}
       {rows.map((c) => {
         const val = clientValueCents(c, navpu);
         const gain = val - c.netContributed;
         return (
-          <div key={c.id} className="client-row" onClick={() => go('clients', c.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && go('clients', c.id)}>
+          <div key={c.id} className={`client-row ${picked.has(c.id) ? 'picked' : ''}`} onClick={() => go('clients', c.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && go('clients', c.id)}>
+            <span className="cr-pick" onClick={(e) => e.stopPropagation()}>
+              {c.type !== 'founder' && c.status !== 'departed' && <input type="checkbox" checked={picked.has(c.id)} onChange={() => toggle(c.id)} aria-label={`Select ${c.name}`} />}
+            </span>
             <span className="avatar" style={{ background: TYPE_COLOR[c.type] + '26', color: TYPE_COLOR[c.type] }}>{TYPE_SHORT[c.type]}</span>
             <div className="cr-name">
               <b className="ellipsis">{c.name}</b>
@@ -174,7 +255,10 @@ function InvestorList({ state, navpu }: { state: GameState; navpu: number }) {
             <div className="cr-concern small ellipsis">{c.type === 'founder' ? <span className="dim">Your own capital</span> : c.concerns[0] ? <span className="warn">{c.concerns[0]}</span> : <span className="pos">Happy</span>}</div>
             <div className="cr-act" onClick={(e) => e.stopPropagation()}>
               {c.type !== 'founder' && c.status !== 'departed' && (
-                <button className="btn sm" disabled={!canCall(state, c)} title={canCall(state, c) ? 'Free; boosts confidence' : 'Called recently'} onClick={() => toastResult(controller.act((st) => callClient(st, c.id)), `Called ${c.name}`)}>{canCall(state, c) ? 'Call' : 'Called'}</button>
+                <>
+                  <button className="btn sm" disabled={!canCall(state, c)} title={canCall(state, c) ? 'Free; boosts confidence' : `Next call in ${BALANCE.clients.callCooldownDays - (state.clock.day - c.lastCallDay)}d`} onClick={() => toastResult(controller.act((st) => callClient(st, c.id)), `Called ${c.name}`)}>{canCall(state, c) ? 'Call' : 'Called'}</button>
+                  <button className="btn sm" disabled={!dinnerReady(state, c)} title={dinnerReady(state, c) ? `Costs ${money(dinnerCost)} of company cash` : `Next dinner in ${BALANCE.clients.dinnerCooldownDays - (state.clock.day - c.lastDinnerDay)}d`} onClick={() => toastResult(controller.act((st) => dinnerClient(st, c.id)), `Hosted ${c.name}`)}>Dinner</button>
+                </>
               )}
               <span className="dim" aria-hidden>›</span>
             </div>

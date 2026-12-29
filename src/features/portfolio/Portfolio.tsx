@@ -81,7 +81,7 @@ function Performance({ state, version }: { state: GameState; version: number }) 
         <Stat label="Best / worst day" value={`${pct(state.stats.bestDay, 1)} / ${pct(state.stats.worstDay, 1)}`} />
       </div>
       <Panel title="NAV per unit vs benchmark (rebased to 100)">
-        {state.daily.length ? <PerfChart version={version} series={[{ name: 'Fund (gross)', color: '#4c8dff', points: fund }, { name: 'Net 2/20 investor', color: '#9d86d6', points: net }, { name: 'TFX benchmark', color: '#8a939e', points: bench }]} /> : <div className="empty">Complete your first trading day to see performance history.</div>}
+        {state.daily.length ? <PerfChart version={version} series={[{ name: 'Fund (gross)', color: '#c8a15a', points: fund }, { name: 'Net 2/20 investor', color: '#6f9ccf', points: net }, { name: 'TFX benchmark', color: '#8a939e', points: bench }]} /> : <div className="empty">Complete your first trading day to see performance history.</div>}
       </Panel>
       <div className="grid g2">
         <Panel title="Drawdown">{dd.length ? <PerfChart version={version} height={180} area series={[{ name: 'Drawdown %', color: '#f0565b', points: dd }]} /> : <div className="empty">No history yet.</div>}</Panel>

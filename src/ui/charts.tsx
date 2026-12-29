@@ -30,7 +30,7 @@ function cssVar(name: string) {
 function baseChart(el: HTMLElement, tf: Timeframe | 'line'): IChartApi {
   return createChart(el, {
     autoSize: true,
-    layout: { background: { type: ColorType.Solid, color: cssVar('--panel') }, textColor: cssVar('--text-2'), fontFamily: 'Inter, system-ui, sans-serif', fontSize: 11, attributionLogo: false },
+    layout: { background: { type: ColorType.Solid, color: cssVar('--panel') }, textColor: cssVar('--text-2'), fontFamily: "'IBM Plex Sans', system-ui, sans-serif", fontSize: 11, attributionLogo: false },
     grid: { vertLines: { color: cssVar('--border') }, horzLines: { color: cssVar('--border') } },
     rightPriceScale: { borderColor: cssVar('--border') },
     timeScale: { borderColor: cssVar('--border'), timeVisible: tf !== '1D' && tf !== 'line', secondsVisible: false, rightOffset: 4 },
