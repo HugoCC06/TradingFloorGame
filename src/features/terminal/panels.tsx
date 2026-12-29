@@ -14,7 +14,7 @@ import { Badge, Bar, Change, DataTable, Empty, Sparkline } from '../../ui/compon
 import { CandleChart, TIMEFRAMES, type Timeframe } from '../../ui/charts';
 import { cls, money, num, pct, price } from '../../ui/format';
 
-export function WatchlistPanel({ state, selected }: { state: GameState; selected: string }) {
+export function WatchlistPanel({ state, selected, fill }: { state: GameState; selected: string; fill?: boolean }) {
   const [adding, setAdding] = useState('');
   const rows = state.watchlist.map((id) => instById(state, id)).filter(Boolean) as NonNullable<ReturnType<typeof instById>>[];
   const add = () => {
@@ -23,10 +23,10 @@ export function WatchlistPanel({ state, selected }: { state: GameState; selected
     setAdding('');
   };
   return (
-    <div className="col" style={{ gap: 0 }}>
-      <div className="tbl-wrap" style={{ maxHeight: 360 }}>
+    <div className={`col ${fill ? 'fill-col' : ''}`} style={{ gap: 0 }}>
+      <div className="tbl-wrap" style={fill ? { flex: 1, minHeight: 0 } : { maxHeight: 360 }}>
         <table className="tbl" aria-label="Watchlist">
-          <thead><tr><th>Symbol</th><th className="num">Last</th><th className="num">Chg</th><th className="hide-sm" /></tr></thead>
+          <thead><tr><th>Symbol</th><th className="num">Last</th><th className="num">Chg</th><th className="spark-col" /></tr></thead>
           <tbody>
             {rows.map((i) => {
               const ch = i.price / i.prevClose - 1;
@@ -36,7 +36,7 @@ export function WatchlistPanel({ state, selected }: { state: GameState; selected
                   <td><b>{i.id}</b>{state.fund.positions[i.id] && <span className="dot" style={{ background: 'var(--accent)', marginLeft: 5 }} title="Held" />}<div className="small dim ellipsis" style={{ maxWidth: 110 }}>{i.name}</div></td>
                   <td className="num">{price(i.price)}</td>
                   <td className="num"><Change value={ch} showArrow={false} /></td>
-                  <td><Sparkline values={spark} width={54} height={20} /></td>
+                  <td className="spark-col"><Sparkline values={spark} width={54} height={20} /></td>
                 </tr>
               );
             })}
@@ -53,7 +53,7 @@ export function WatchlistPanel({ state, selected }: { state: GameState; selected
   );
 }
 
-export function ChartPanel({ state, id, height = 330 }: { state: GameState; id: string; height?: number }) {
+export function ChartPanel({ state, id, height = 330 }: { state: GameState; id: string; height?: number | 'fill' }) {
   const settings = useSettings();
   const version = useVersion();
   const [tf, setTf] = useState<Timeframe>(settings.defaultTimeframe);
@@ -62,7 +62,7 @@ export function ChartPanel({ state, id, height = 330 }: { state: GameState; id: 
   const ch = inst.price / inst.prevClose - 1;
   const pos = state.fund.positions[id];
   return (
-    <div className="col" style={{ gap: 8 }}>
+    <div className={`col ${height === 'fill' ? 'fill-col' : ''}`} style={{ gap: 8 }}>
       <div className="spread wrap" style={{ padding: '8px 12px 0' }}>
         <div className="row" style={{ alignItems: 'baseline', gap: 10 }}>
           <button className="btn ghost" style={{ padding: 0, height: 'auto', fontSize: 16, fontWeight: 700 }} onClick={() => go('instrument', id)}>{inst.id}</button>
@@ -79,7 +79,9 @@ export function ChartPanel({ state, id, height = 330 }: { state: GameState; id: 
           <button className="btn sm sell" onClick={() => prefillTicket({ instrument: id, side: pos && pos.qty > 0 ? 'sell' : 'short' })}>{pos && pos.qty > 0 ? 'Sell' : 'Short'}</button>
         </div>
       </div>
-      <CandleChart state={state} idx={inst.idx} tf={tf} height={height} version={version} />
+      {height === 'fill'
+        ? <div style={{ position: 'relative', flex: 1, minHeight: 200 }}><CandleChart state={state} idx={inst.idx} tf={tf} height="fill" version={version} /></div>
+        : <CandleChart state={state} idx={inst.idx} tf={tf} height={height} version={version} />}
       <div className="row wrap small muted" style={{ padding: '0 12px 10px', gap: 14 }}>
         <span>Open <span className="num">{price(inst.dayOpen)}</span></span>
         <span>High <span className="num">{price(inst.dayHigh)}</span></span>

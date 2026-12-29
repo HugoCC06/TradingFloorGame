@@ -26,7 +26,14 @@ export interface Toast {
   text: string;
   link?: Notification['link'];
   at: number;
+  /** how long it stays on screen (ms) */
+  ttl: number;
+  /** identical toasts arriving close together are merged */
+  count: number;
 }
+
+const TOAST_TTL: Record<Notification['kind'], number> = { info: 3500, success: 4000, warning: 6500, danger: 8000, achievement: 6500 };
+const MAX_TOASTS = 6;
 
 type Listener = () => void;
 
@@ -310,16 +317,40 @@ export class GameController {
   }
 
   private pushToast(n: Notification) {
-    this.toasts = [...this.toasts.slice(-2), { id: n.id, kind: n.kind, title: n.title, text: n.text, link: n.link, at: Date.now() }];
+    this.addToast({ id: n.id, kind: n.kind, title: n.title, text: n.text, link: n.link });
   }
 
-  expireToasts(maxAgeMs: number) {
+  private addToast(t: Omit<Toast, 'at' | 'ttl' | 'count'>) {
     const now = Date.now();
-    const keep = this.toasts.filter((t) => now - t.at < maxAgeMs);
+    const last = this.toasts[this.toasts.length - 1];
+    if (last && last.title === t.title && now - last.at < 4000) {
+      // merge bursts like several fills or alerts of the same kind
+      last.count++;
+      last.text = t.text;
+      last.at = now;
+      this.toasts = [...this.toasts];
+      return;
+    }
+    this.toasts = [...this.toasts, { ...t, at: now, ttl: TOAST_TTL[t.kind], count: 1 }].slice(-MAX_TOASTS);
+  }
+
+  /** Remove expired toasts. While the pointer is over the stack, lifetimes are paused. */
+  expireToasts(paused = false) {
+    const now = Date.now();
+    if (paused) {
+      for (const t of this.toasts) t.at = Math.max(t.at, now - t.ttl + 1500);
+      return;
+    }
+    const keep = this.toasts.filter((t) => now - t.at < t.ttl);
     if (keep.length !== this.toasts.length) {
       this.toasts = keep;
       this.publish(true);
     }
+  }
+
+  dismissAllToasts() {
+    this.toasts = [];
+    this.publish(true);
   }
 
   dismissToast(id: string) {
@@ -328,7 +359,7 @@ export class GameController {
   }
 
   toast(kind: Toast['kind'], title: string, text = '') {
-    this.toasts = [...this.toasts.slice(-4), { id: `local${Date.now()}${Math.random()}`, kind, title, text, at: Date.now() }];
+    this.addToast({ id: `local${Date.now()}${Math.random()}`, kind, title, text });
     this.publish(true);
   }
 

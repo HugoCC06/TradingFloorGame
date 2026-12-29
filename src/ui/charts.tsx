@@ -42,7 +42,7 @@ function baseChart(el: HTMLElement, tf: Timeframe | 'line'): IChartApi {
 
 interface Legend { o: number; h: number; l: number; c: number; v: number; chg: number }
 
-export function CandleChart({ state, idx, tf, height = 340, version }: { state: GameState; idx: number; tf: Timeframe; height?: number; version: number }) {
+export function CandleChart({ state, idx, tf, height = 340, version }: { state: GameState; idx: number; tf: Timeframe; height?: number | 'fill'; version: number }) {
   const settings = useSettings();
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
@@ -110,7 +110,7 @@ export function CandleChart({ state, idx, tf, height = 340, version }: { state: 
   }, [state, idx, tf, version, settings.chartStyle]);
 
   return (
-    <div className="chart-box" style={{ height }}>
+    <div className="chart-box" style={height === 'fill' ? { position: 'absolute', inset: 0 } : { height }}>
       <div className="chart-legend num">
         {legend ? (<>
           <span>O {fmtPrice(legend.o)}</span><span>H {fmtPrice(legend.h)}</span><span>L {fmtPrice(legend.l)}</span><span>C {fmtPrice(legend.c)}</span>

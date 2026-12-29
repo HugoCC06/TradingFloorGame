@@ -7,7 +7,7 @@ import { annualExpenses, automationOn, downgradeOffice, drawCredit, feeRunRate, 
 import { dayTimestamp } from '../../game/calendar';
 import { resolveDecision } from '../../game/decisions';
 import { hasRole } from '../../game/staff';
-import { Badge, Confirm, Panel, Stat } from '../../ui/components';
+import { Badge, Confirm, Panel, Stat, Tabs } from '../../ui/components';
 import { PerfChart } from '../../ui/charts';
 import { cls, money } from '../../ui/format';
 
@@ -17,6 +17,7 @@ export function Business() {
   const c = state.company;
   const [credit, setCredit] = useState('');
   const [confirmClose, setConfirmClose] = useState(false);
+  const [tab, setTab] = useState<'finances' | 'growth' | 'ledger'>('finances');
   const [confirmOffice, setConfirmOffice] = useState<'up' | 'down' | null>(null);
   const exp = annualExpenses(state);
   const rev = feeRunRate(state);
@@ -58,6 +59,9 @@ export function Business() {
         <Stat label="Credit line" value={`${money(c.creditDrawn, { compact: true })} / ${money(c.creditLimit, { compact: true })}`} sub={<span className="muted">{(12).toFixed(0)}% interest</span>} />
       </div>
 
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'finances', label: 'Finances' }, { id: 'growth', label: 'Office & automation' }, { id: 'ledger', label: 'Ledger' }]} />
+
+      {tab === 'finances' && (
       <div className="grid g2">
         <Panel title="Annual cost breakdown">
           <div className="kv">
@@ -88,7 +92,10 @@ export function Business() {
         </Panel>
       </div>
 
-      <div className="grid g2 mt">
+      )}
+
+      {tab === 'growth' && (
+      <div className="grid g2">
         <Panel title="Office & prestige">
           <div className="col">
             {OFFICES.map((o) => (
@@ -125,13 +132,17 @@ export function Business() {
         </Panel>
       </div>
 
-      <Panel title="Company ledger" className="mt" flush>
+      )}
+
+      {tab === 'ledger' && (<>
+      <Panel title="Company ledger" flush>
         <div style={{ maxHeight: 280, overflow: 'auto' }}>
           <table className="tbl"><thead><tr><th>Date</th><th>Item</th><th className="num">Amount</th></tr></thead>
             <tbody>{[...c.ledger].reverse().slice(0, 150).map((l, i) => <tr key={i}><td className="dim">{l.date}</td><td>{l.memo}</td><td className={`num ${cls(l.amount)}`}>{money(l.amount, { sign: true })}</td></tr>)}</tbody></table>
           {!c.ledger.length && <div className="empty">No transactions yet.</div>}
         </div>
       </Panel>
+      </>)}
 
       <div className="card mt spread" style={{ borderColor: 'var(--neg-soft)' }}>
         <div><b>Close the fund</b><div className="small muted">Return capital to investors and end this run. It will be recorded in your career history.</div></div>

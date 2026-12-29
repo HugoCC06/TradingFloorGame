@@ -1,97 +1,67 @@
 import { useState, type ReactNode } from 'react';
-import { useSelected } from '../../app/selection';
+import { go } from '../../app/router';
+import { selectInstrument, useSelected } from '../../app/selection';
 import { useGame } from '../../app/store';
 import { Panel } from '../../ui/components';
 import { OrderTicket } from '../orders/OrderTicket';
 import { CalendarPanel, ChartPanel, IntradayPanel, NewsPanel, OpenOrdersPanel, PositionsPanel, RiskMini, WatchlistPanel } from './panels';
-import { go } from '../../app/router';
-import { selectInstrument } from '../../app/selection';
 
-type PanelId = 'watchlist' | 'chart' | 'ticket' | 'positions' | 'orders' | 'news' | 'risk' | 'calendar' | 'intraday';
-const DEFAULT_LAYOUT: PanelId[][] = [['watchlist', 'intraday', 'calendar'], ['chart', 'positions'], ['ticket', 'news', 'orders', 'risk']];
-const KEY = 'tf.layout.v1';
+interface Tab { id: string; label: ReactNode; body: ReactNode; action?: ReactNode }
 
-function loadLayout(): PanelId[][] {
-  try {
-    const l = JSON.parse(localStorage.getItem(KEY) ?? 'null') as PanelId[][] | null;
-    const all = new Set(DEFAULT_LAYOUT.flat());
-    if (l && l.length === 3 && l.flat().length === all.size && l.flat().every((p) => all.has(p))) return l;
-  } catch { /* ignore */ }
-  return DEFAULT_LAYOUT;
+/** A panel whose body switches between tabs; the active tab is remembered per panel. */
+function TabPanel({ storageKey, tabs, className }: { storageKey: string; tabs: Tab[]; className?: string }) {
+  const [active, setActive] = useState(() => {
+    try { return localStorage.getItem(storageKey) ?? tabs[0].id; } catch { return tabs[0].id; }
+  });
+  const cur = tabs.find((t) => t.id === active) ?? tabs[0];
+  const pick = (id: string) => { setActive(id); try { localStorage.setItem(storageKey, id); } catch { /* ignore */ } };
+  return (
+    <section className={`panel ${className ?? ''}`}>
+      <div className="panel-h tabs-h" role="tablist">
+        <div className="row" style={{ gap: 2 }}>
+          {tabs.map((t) => (
+            <button key={t.id} role="tab" aria-selected={t.id === cur.id} className={`tab-btn ${t.id === cur.id ? 'on' : ''}`} onClick={() => pick(t.id)}>{t.label}</button>
+          ))}
+        </div>
+        {cur.action}
+      </div>
+      <div className="panel-b flush scroll" role="tabpanel">{cur.body}</div>
+    </section>
+  );
 }
 
-const TITLES: Record<PanelId, string> = {
-  watchlist: 'Watchlist', chart: 'Chart', ticket: 'Order ticket', positions: 'Positions', orders: 'Working orders',
-  news: 'News feed', risk: 'Risk', calendar: 'Upcoming events', intraday: 'Fund today',
-};
+const Count = ({ n, tone }: { n: number; tone?: 'neg' | 'accent' }) => (n > 0 ? <span className={`tab-cnt ${tone ?? ''}`}>{n}</span> : null);
 
 export function Terminal() {
   const state = useGame();
   const selected = useSelected();
-  const [layout, setLayout] = useState<PanelId[][]>(loadLayout);
-  const [drag, setDrag] = useState<PanelId | null>(null);
-  const [over, setOver] = useState<PanelId | null>(null);
-
-  const swap = (a: PanelId, b: PanelId) => {
-    if (a === b) return;
-    const l = layout.map((c) => [...c]);
-    const pa = l.flatMap((c, ci) => c.map((p, pi) => (p === a ? [ci, pi] : null))).find(Boolean)!;
-    const pb = l.flatMap((c, ci) => c.map((p, pi) => (p === b ? [ci, pi] : null))).find(Boolean)!;
-    l[pa[0]][pa[1]] = b;
-    l[pb[0]][pb[1]] = a;
-    setLayout(l);
-    try { localStorage.setItem(KEY, JSON.stringify(l)); } catch { /* ignore */ }
-  };
-  const reset = () => { setLayout(DEFAULT_LAYOUT); localStorage.removeItem(KEY); };
-
-  const body = (id: PanelId): ReactNode => {
-    switch (id) {
-      case 'watchlist': return <WatchlistPanel state={state} selected={selected} />;
-      case 'chart': return <ChartPanel state={state} id={selected} />;
-      case 'ticket': return <div style={{ padding: 12 }}><OrderTicket state={state} instrumentId={selected} /></div>;
-      case 'positions': return <PositionsPanel state={state} compact onSelect={(id) => selectInstrument(id)} />;
-      case 'orders': return <OpenOrdersPanel state={state} />;
-      case 'news': return <div style={{ maxHeight: 360, overflow: 'auto' }}><NewsPanel state={state} /></div>;
-      case 'risk': return <div style={{ padding: 12 }}><RiskMini state={state} /></div>;
-      case 'calendar': return <div style={{ maxHeight: 300, overflow: 'auto' }}><CalendarPanel state={state} /></div>;
-      case 'intraday': return <div style={{ padding: 12 }}><IntradayPanel state={state} /></div>;
-    }
-  };
-  const actions = (id: PanelId) => {
-    if (id === 'news') return <button className="btn sm ghost" onClick={() => go('news')}>All</button>;
-    if (id === 'positions') return <button className="btn sm ghost" onClick={() => go('portfolio')}>Portfolio</button>;
-    if (id === 'calendar') return <button className="btn sm ghost" onClick={() => go('research')}>Research</button>;
-    return null;
-  };
+  const openOrders = state.orders.filter((o) => o.status === 'open').length;
+  const positions = Object.keys(state.fund.positions).length;
+  const unread = state.news.filter((n) => !n.read && n.severity >= 2).length;
+  const breaches = state.risk.breaches.filter((b) => b.severity !== 'warning').length;
 
   return (
-    <div>
-      <div className="spread mb">
-        <span className="small dim">Drag panel headers to rearrange · double-click a symbol for details</span>
-        <button className="btn sm ghost" onClick={reset}>Reset layout</button>
+    <div className="terminal2">
+      <div className="t-left">
+        <Panel title="Watchlist" flush className="fill">
+          <WatchlistPanel state={state} selected={selected} fill />
+        </Panel>
+        <Panel title="Fund today"><IntradayPanel state={state} /></Panel>
       </div>
-      <div className="terminal">
-        {layout.map((col, ci) => (
-          <div className="term-col" key={ci}>
-            {col.map((id) => (
-              <Panel key={id} flush title={<span><span className="grip" aria-hidden>⋮⋮</span> {TITLES[id]}</span>} actions={actions(id)}
-                className={over === id && drag && drag !== id ? 'drag-over' : ''}
-                headerProps={{
-                  draggable: true,
-                  onDragStart: (e) => { setDrag(id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); },
-                  onDragEnd: () => { setDrag(null); setOver(null); },
-                  onDragOver: (e) => { if (drag) { e.preventDefault(); setOver(id); } },
-                  onDrop: (e) => { e.preventDefault(); if (drag) swap(drag, id); setDrag(null); setOver(null); },
-                }}
-              >
-                <div onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(id); } }} onDrop={(e) => { e.preventDefault(); if (drag) swap(drag, id); setDrag(null); setOver(null); }}
-                  onDragLeave={() => setOver((o) => (o === id ? null : o))}>
-                  {body(id)}
-                </div>
-              </Panel>
-            ))}
-          </div>
-        ))}
+      <div className="t-mid">
+        <Panel flush className="fill chart-panel"><ChartPanel state={state} id={selected} height="fill" /></Panel>
+        <TabPanel storageKey="tf.term.bottom" className="t-bottom" tabs={[
+          { id: 'positions', label: <>Positions <Count n={positions} /></>, body: <PositionsPanel state={state} compact onSelect={(id) => selectInstrument(id)} />, action: <button className="btn sm ghost" onClick={() => go('portfolio')}>Portfolio ›</button> },
+          { id: 'orders', label: <>Working orders <Count n={openOrders} tone="accent" /></>, body: <OpenOrdersPanel state={state} />, action: <button className="btn sm ghost" onClick={() => go('orders')}>History ›</button> },
+          { id: 'calendar', label: 'Upcoming events', body: <CalendarPanel state={state} />, action: <button className="btn sm ghost" onClick={() => go('research')}>Calendar ›</button> },
+        ]} />
+      </div>
+      <div className="t-right">
+        <Panel title="Order ticket"><OrderTicket state={state} instrumentId={selected} compact /></Panel>
+        <TabPanel storageKey="tf.term.side" className="fill" tabs={[
+          { id: 'news', label: <>News <Count n={unread} tone="neg" /></>, body: <NewsPanel state={state} limit={40} />, action: <button className="btn sm ghost" onClick={() => go('news')}>All ›</button> },
+          { id: 'risk', label: <>Risk <Count n={breaches} tone="neg" /></>, body: <div style={{ padding: 12 }}><RiskMini state={state} /></div> },
+        ]} />
       </div>
     </div>
   );

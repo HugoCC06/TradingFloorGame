@@ -11,6 +11,7 @@ import { sinceInception } from '../../game/performance';
 import { Change, Confirm, FundLogo, Modal } from '../../ui/components';
 import { cls, money, pct, price } from '../../ui/format';
 import { Tutorial } from './Tutorial';
+import { Inbox, Toasts } from './Notifications';
 
 const NAV: { screen: Screen; label: string; key: string; section?: string }[] = [
   { screen: 'terminal', label: 'Terminal', key: 'T', section: 'Trading' },
@@ -43,6 +44,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
+  const [inbox, setInbox] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -76,7 +78,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="shell">
-      <TopBar onMenu={() => setNavOpen((v) => !v)} onQuit={() => setConfirmQuit(true)} />
+      <TopBar onMenu={() => setNavOpen((v) => !v)} onQuit={() => setConfirmQuit(true)} inbox={inbox} setInbox={setInbox} />
       <Ticker />
       <nav className={`sidenav ${navOpen ? 'open' : ''}`} aria-label="Main">
         {NAV.map((n) => (
@@ -104,7 +106,7 @@ export function Shell({ children }: { children: ReactNode }) {
         ))}
         {children}
       </main>
-      <Toasts />
+      <Toasts onOpenInbox={() => setInbox(true)} />
       <Tutorial />
       {confirmQuit && (
         <Confirm title="Quit to main menu?" text="Your progress will be saved to the autosave slot first." confirmLabel="Save & quit"
@@ -132,7 +134,7 @@ export function ShortcutHelp({ onClose }: { onClose: () => void }) {
   );
 }
 
-function TopBar({ onMenu, onQuit }: { onMenu: () => void; onQuit: () => void }) {
+function TopBar({ onMenu, onQuit, inbox, setInbox }: { onMenu: () => void; onQuit: () => void; inbox: boolean; setInbox: (v: boolean) => void }) {
   const state = useGame();
   const settings = useSettings();
   const s = summarize(state);
@@ -183,6 +185,7 @@ function TopBar({ onMenu, onQuit }: { onMenu: () => void; onQuit: () => void }) 
         <div className="stat hide-sm"><span className="tiny">Return</span><Change value={ret} /></div>
         <div className="stat hide-sm"><span className="tiny">Free cash</span><span className="num">{money(s.freeCash, { compact: true })}</span></div>
       </div>
+      <Inbox open={inbox} setOpen={setInbox} />
       <button className="btn hide-xs" onClick={() => void controller.save(controller.slot ?? 'slot1', 'Quick save')} disabled={controller.saving} title="Ctrl/⌘+S">
         {controller.saving ? 'Saving…' : 'Save'}
       </button>
@@ -218,21 +221,3 @@ function Ticker() {
   );
 }
 
-function Toasts() {
-  useGame();
-  const toasts = controller.toasts;
-  useEffect(() => {
-    const t = setInterval(() => controller.expireToasts(5000), 500);
-    return () => clearInterval(t);
-  }, []);
-  return (
-    <div className="toasts" aria-live="polite">
-      {toasts.map((t) => (
-        <div key={t.id} className={`toast ${t.kind}`} role="status" onClick={() => { controller.dismissToast(t.id); if (t.link) go(t.link.screen, t.link.id); }}>
-          <div className="t">{t.title}</div>
-          {t.text && <div className="x">{t.text}</div>}
-        </div>
-      ))}
-    </div>
-  );
-}

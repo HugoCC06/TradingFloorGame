@@ -95,6 +95,12 @@ export function OrderTicket({ state, instrumentId, compact }: { state: GameState
         {[0.01, 0.025, 0.05, 0.1].map((p) => <button key={p} className="btn sm" type="button" onClick={() => setPctNav(p)} title={`Size to ${p * 100}% of NAV`}>{p * 100}%</button>)}
         {held !== 0 && <button className="btn sm" type="button" onClick={() => { setSide(held > 0 ? 'sell' : 'cover'); closeAll(); }}>Close {num(Math.abs(held))}</button>}
       </div>
+      {compact && (
+        <div className="small muted spread" style={{ minHeight: 18 }}>
+          <span>{held === 0 ? 'No position' : <span className={held > 0 ? 'pos' : 'neg'}>{held > 0 ? 'Long' : 'Short'} {num(Math.abs(held))}</span>}</span>
+          <span className="num">{qtyText ? `≈ ${money(check.estNotional, { compact: true })} · fee ${money(check.estCommission, { decimals: 2 })}${check.post ? ` · ${(check.post.positionWeight * 100).toFixed(1)}% NAV` : ''}` : `max ${num(check.maxQty)}`}</span>
+        </div>
+      )}
       {!compact && (
         <div className="kv">
           <span>Position</span><span className={held > 0 ? 'pos' : held < 0 ? 'neg' : ''}>{held === 0 ? '—' : `${held > 0 ? 'Long' : 'Short'} ${num(Math.abs(held))}`}</span>

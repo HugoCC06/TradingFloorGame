@@ -5,6 +5,7 @@ import type { SaveMeta } from '../../persistence/types';
 import { FundLogo, Wordmark } from '../../ui/components';
 import { money, since } from '../../ui/format';
 import { AccountModal } from '../meta/Account';
+import { MenuArt } from './MenuArt';
 
 export type MenuView = 'main' | 'saves' | 'achievements' | 'career' | 'settings' | 'help' | 'credits';
 
@@ -25,6 +26,9 @@ export function MainMenu({ onNew, onView, onContinue }: { onNew: () => void; onV
         <div>
           <h1 style={{ fontSize: 34, letterSpacing: '-0.03em', lineHeight: 1.1 }}>Build a hedge fund<br />from nothing.</h1>
           <p className="muted" style={{ fontSize: 15, marginTop: 10, maxWidth: 440 }}>Trade 240+ fictional stocks, ETFs and commodities. React to news, win investors, hire a team, and outlast seven rival funds.</p>
+          <div className="feature-row">
+            <span><b>248</b> instruments</span><span><b>80+</b> news events</span><span><b>7</b> rival funds</span><span><b>∞</b> seeded worlds</span>
+          </div>
         </div>
         {latest && (
           <button className="card row" style={{ maxWidth: 420, textAlign: 'left', cursor: 'pointer' }} onClick={() => void onContinue(latest.slot).catch((e) => setErr((e as Error).message))} data-testid="continue">
@@ -54,26 +58,6 @@ export function MainMenu({ onNew, onView, onContinue }: { onNew: () => void; onV
       <div className="menu-right" aria-hidden><MenuArt /></div>
       {account && <AccountModal onClose={() => setAccount(false)} />}
     </div>
-  );
-}
-
-function MenuArt() {
-  // static decorative candlestick motif
-  const bars = Array.from({ length: 42 }, (_, i) => {
-    const base = 300 - i * 4 + Math.sin(i * 0.7) * 40 + Math.cos(i * 1.9) * 18;
-    const up = Math.sin(i * 2.3) > -0.3;
-    return { x: 20 + i * 14, o: base + (up ? 10 : -10), c: base - (up ? 10 : -10), h: base - 26 - (i % 5) * 3, l: base + 24 + (i % 4) * 4, up };
-  });
-  return (
-    <svg viewBox="0 0 620 560" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.55 }} preserveAspectRatio="xMidYMid slice">
-      {[100, 200, 300, 400, 500].map((y) => <line key={y} x1="0" x2="620" y1={y} y2={y} stroke="var(--border)" />)}
-      {bars.map((b) => (
-        <g key={b.x}>
-          <line x1={b.x} x2={b.x} y1={b.h} y2={b.l} stroke={b.up ? 'var(--pos)' : 'var(--neg)'} />
-          <rect x={b.x - 4} width={8} y={Math.min(b.o, b.c)} height={Math.max(2, Math.abs(b.o - b.c))} fill={b.up ? 'var(--pos)' : 'var(--neg)'} rx={1} />
-        </g>
-      ))}
-    </svg>
   );
 }
 
